@@ -1,0 +1,14 @@
+{
+  "name": "penalties-claim",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "yarn workspace @penalties-claim/web dev",
+    "build": "yarn workspace @penalties-claim/web build",
+    "start": "yarn workspace @penalties-claim/web start",
+    "test": "yarn workspaces run test",
+    "db:migrate": "yarn workspace @penalties-claim/web prisma migrate dev",
+    "db:studio": "yarn workspace @penalties-claim/web prisma studio"
+  },
+  "packageManager": "yarn@1.22.22"
+}
