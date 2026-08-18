@@ -1,15 +1,19 @@
 // apps/web/src/app/api/orders/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { createPayment } from '@/lib/yookassa';
+import { buildPaymentUrl, isPaymentsConfigured } from '@/lib/robokassa';
 import { calculate, CalcInputError } from '@penalties-claim/engine';
 import { PRICE_KOPECKS, type CreateOrderBody } from '@/lib/order';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 /**
  * POST /api/orders
- * Тело: { calcInput, parties }
- * Поток: валидация через движок → заказ в базе → платёж в ЮKassa →
- * клиенту confirmation_url для редиректа на оплату.
+ * Тело: { calcInput, parties, email }
+ *
+ * Робокасса не создаёт платёж по API: оплата — это редирект на их форму с
+ * подписанными параметрами. Поэтому здесь мы только сохраняем заказ (он же
+ * получает числовой invId) и отдаём клиенту готовую ссылку.
  */
 export async function POST(req: NextRequest) {
   let body: Partial<CreateOrderBody>;
@@ -18,8 +22,22 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Некорректный JSON' }, { status: 400 });
   }
-  if (!body.calcInput || !body.parties) {
-    return NextResponse.json({ error: 'calcInput и parties обязательны' }, { status: 400 });
+  if (!body.calcInput || !body.parties || !body.email) {
+    return NextResponse.json({ error: 'calcInput, parties и email обязательны' }, { status: 400 });
+  }
+
+  // Пока ключи Robokassa не получены, заказ не создаём: лучше честное
+  // «оплата скоро», чем заказ, который невозможно оплатить.
+  if (!isPaymentsConfigured()) {
+    return NextResponse.json(
+      { error: 'Оплата временно недоступна. Мы уже подключаем платежи.' },
+      { status: 503 },
+    );
+  }
+
+  const email = String(body.email).trim();
+  if (!EMAIL_RE.test(email)) {
+    return NextResponse.json({ error: 'Некорректный email' }, { status: 422 });
   }
 
   // Валидация входа — тем же движком, что посчитает документ.
@@ -38,24 +56,18 @@ export async function POST(req: NextRequest) {
       docType: 'pretenziya',
       calcInput: body.calcInput as object,
       parties: body.parties as object,
+      email,
       amount: PRICE_KOPECKS,
     },
   });
 
-  const payment = await createPayment({
-    orderId: order.id,
+  const paymentUrl = buildPaymentUrl({
+    invId: order.invId,
     amountKopecks: PRICE_KOPECKS,
-    description: `Претензия по неустойке, заказ ${order.id}`,
-    returnUrl: `${process.env.APP_URL}/order/${order.id}`,
-  });
-
-  await prisma.order.update({
-    where: { id: order.id },
-    data: { yookassaPaymentId: payment.id },
-  });
-
-  return NextResponse.json({
+    description: 'Формирование документа «Претензия об уплате неустойки»',
+    email,
     orderId: order.id,
-    confirmationUrl: payment.confirmation?.confirmation_url,
   });
+
+  return NextResponse.json({ orderId: order.id, paymentUrl });
 }

@@ -1,14 +1,20 @@
 {
   "name": "penalties-claim",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "yarn workspace @penalties-claim/web dev",
     "build": "yarn workspace @penalties-claim/web build",
     "start": "yarn workspace @penalties-claim/web start",
     "test": "yarn workspaces run test",
-    "db:migrate": "yarn workspace @penalties-claim/web prisma migrate dev",
-    "db:studio": "yarn workspace @penalties-claim/web prisma studio"
+    "db:migrate": "cd apps/web && npx prisma migrate dev && npx prisma generate",
+    "db:studio": "yarn workspace @penalties-claim/web prisma studio",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "clean": "rm -rf apps/web/.next"
   },
   "packageManager": "yarn@1.22.22"
 }

@@ -18,4 +18,6 @@ export interface OrderParties {
 export interface CreateOrderBody {
   calcInput: CalcInput;
   parties: OrderParties;
+  /** Email покупателя: фискальный чек и письмо со ссылкой на документ. */
+  email: string;
 }

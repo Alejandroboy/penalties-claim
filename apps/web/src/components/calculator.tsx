@@ -8,7 +8,7 @@ import {
 import { PRICE_KOPECKS, type OrderParties } from '@/lib/order';
 import {
   parseRubles, parseFraction, validateAmount, validateFraction, validateMultiplier,
-  validateInn, validateDays, required, hasErrors, type FieldError,
+  validateInn, validateDays, validateEmail, required, hasErrors, type FieldError,
 } from '@/lib/validation';
 
 type RateMode = 'perDay' | 'perYear' | 'key';
@@ -367,6 +367,7 @@ function OrderForm({ calcInput, calc, debtKop }: { calcInput: CalcInput; calc: C
     debtorName: '', debtorInn: '', debtorAddress: '',
     contractNumber: '', contractDate: '', contractSubject: 'поставки',
     obligation: '', penaltyClause: '', city: '', responseDays: '10',
+    email: '',
   });
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -389,6 +390,7 @@ function OrderForm({ calcInput, calc, debtKop }: { calcInput: CalcInput; calc: C
     penaltyClause: required(form.penaltyClause, 'пункт договора о неустойке'),
     city: required(form.city, 'город'),
     responseDays: validateDays(form.responseDays),
+    email: validateEmail(form.email),
   };
   const show = (k: string): FieldError =>
     (touched[k] || submitted) ? errors[k] ?? null : null;
@@ -420,11 +422,11 @@ function OrderForm({ calcInput, calc, debtKop }: { calcInput: CalcInput; calc: C
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ calcInput, parties }),
+        body: JSON.stringify({ calcInput, parties, email: form.email.trim() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.issues?.join('; ') ?? data.error ?? 'Не удалось создать заказ');
-      window.location.href = data.confirmationUrl;
+      window.location.href = data.paymentUrl;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось создать заказ');
       setBusy(false);
@@ -526,6 +528,19 @@ function OrderForm({ calcInput, calc, debtKop }: { calcInput: CalcInput; calc: C
           placeholder="10" mode="numeric"
           onChange={set('responseDays')} onBlur={blur('responseDays')}
         />
+      </div>
+
+      <h3>Куда прислать документ</h3>
+      <div className="grid cols-2">
+        <TextField
+          label="Email" value={form.email} error={show('email')}
+          placeholder="you@example.com"
+          onChange={set('email')} onBlur={blur('email')}
+        />
+        <div className="hint" style={{ alignSelf: 'end', paddingBottom: 10 }}>
+          На него придёт чек и постоянная ссылка на документ — пригодится,
+          если случайно закроете страницу.
+        </div>
       </div>
 
       {error && <p className="error">{error}</p>}

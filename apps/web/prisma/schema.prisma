@@ -9,9 +9,9 @@ datasource db {
 }
 
 enum OrderStatus {
-  created   // заказ есть, платёж создан или создаётся
-  paid      // подтверждено ответом API ЮKassa
-  canceled  // платёж отменён/просрочен
+  created   // заказ создан, оплата ещё не подтверждена
+  paid      // подтверждено уведомлением ResultURL или запросом статуса
+  canceled  // платёж отменён / возвращён
 }
 
 model Order {
@@ -24,7 +24,17 @@ model Order {
   parties   Json
   amount    Int         // цена заказа в копейках (290_00)
 
-  yookassaPaymentId String? @unique
+  // Email покупателя: нужен и для фискального чека, и для письма со ссылкой
+  email     String
+  // Отметка об отправке письма: защита от дублей, когда заказ подтверждают
+  // одновременно уведомление ResultURL и страница статуса
+  emailSentAt DateTime?
+
+  // Номер счёта для Робокассы. Она требует ЧИСЛОВОЙ идентификатор (InvId),
+  // а наш id — cuid, поэтому у заказа два идентификатора: внешний (id, в URL)
+  // и платёжный (invId, в подписях и уведомлениях).
+  invId     Int         @unique @default(autoincrement())
+
   createdAt DateTime    @default(now())
   paidAt    DateTime?
 

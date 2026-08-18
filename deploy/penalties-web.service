@@ -1,0 +1,24 @@
+# systemd-юнит приложения. Класть в /etc/systemd/system/penalties-web.service
+[Unit]
+Description=Penalties Claim (Next.js)
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=deploy
+WorkingDirectory=/home/deploy/penalties-claim/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=3000
+# .env читает next start сам из рабочей директории
+ExecStart=/usr/bin/yarn start
+Restart=always
+RestartSec=5
+# Перезапуск при OOM не должен уходить в бесконечный цикл
+StartLimitIntervalSec=60
+StartLimitBurst=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

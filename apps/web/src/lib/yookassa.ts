@@ -30,7 +30,33 @@ export async function createPayment(params: {
   amountKopecks: number;
   description: string;
   returnUrl: string;
+  /** Email покупателя: на него ЮKassa отправит фискальный чек. */
+  receiptEmail: string;
 }): Promise<YkPayment> {
+  const value = (params.amountKopecks / 100).toFixed(2);
+
+  /**
+   * Данные для фискального чека (54-ФЗ).
+   * vat_code: 1 — «без НДС». Подходит для ИП на УСН и других неплательщиков
+   * НДС. Плательщику НДС нужен другой код: с 01.01.2026 базовая ставка 22%.
+   * payment_subject: 'service' — мы продаём услугу по формированию документа.
+   * payment_mode: 'full_payment' — полный расчёт в момент оплаты.
+   * ВАЖНО: сумма чека обязана совпадать с суммой платежа до копейки,
+   * иначе ЮKassa отклонит запрос.
+   */
+  const receipt = {
+    customer: { email: params.receiptEmail },
+    items: [
+      {
+        description: 'Формирование документа «Претензия об уплате неустойки»',
+        quantity: '1.00',
+        amount: { value, currency: 'RUB' },
+        vat_code: 1,
+        payment_mode: 'full_payment',
+        payment_subject: 'service',
+      },
+    ],
+  };
   const res = await fetch(`${API}/payments`, {
     method: 'POST',
     headers: {
@@ -39,14 +65,12 @@ export async function createPayment(params: {
       'Idempotence-Key': params.orderId,
     },
     body: JSON.stringify({
-      amount: {
-        value: (params.amountKopecks / 100).toFixed(2),
-        currency: 'RUB',
-      },
+      amount: { value, currency: 'RUB' },
       capture: true,
       confirmation: { type: 'redirect', return_url: params.returnUrl },
       description: params.description,
       metadata: { orderId: params.orderId },
+      receipt,
     }),
   });
   if (!res.ok) {

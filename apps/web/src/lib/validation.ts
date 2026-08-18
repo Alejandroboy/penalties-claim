@@ -1,5 +1,3 @@
-import {routeKindToIncrementalCacheKind} from "next/dist/server/response-cache/utils";
-
 /**
  * Правила проверки полей формы. Отдельный модуль по той же причине, что и
  * расчётный движок: чистые функции без React, которые легко покрыть тестами
@@ -96,5 +94,16 @@ export function formatRuDateLong(iso: string): string {
 export function validateIsoDate(value: string, what: string): FieldError {
   if (!value.trim()) return `Укажите ${what}`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Выберите дату в календаре';
+  return null;
+}
+
+/**
+ * Email покупателя. Проверяем мягко: задача — отсечь опечатки вроде
+ * пропущенной собаки, а не реализовать RFC 5322.
+ */
+export function validateEmail(value: string): FieldError {
+  const v = value.trim();
+  if (!v) return 'Укажите email — на него придёт чек и ссылка на документ';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Похоже на опечатку в адресе';
   return null;
 }
